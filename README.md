@@ -20,11 +20,11 @@ Getting there took a lot more wrong turns than I expected going in: a camera
 sensor that turned out to look sideways instead of down, a MoveIt planner
 that happily planned the arm straight through a table because nobody ever
 told it the table existed, a TCP point I had to remeasure three times because
-the gripper's fingertip gap moves as the fingers close. All of that (and the
-reasoning behind each fix, not just the fix itself) is written up in
-[`notes.md`](notes.md) — if you're trying to learn from this repo rather than
-just run it, that's the file to read. For where the project is headed next
-(it's still growing), see [`ROADMAP.md`](ROADMAP.md).
+the gripper's fingertip gap moves as the fingers close. I kept detailed
+notes on all of that (and the reasoning behind each fix, not just the fix
+itself) while building it — mostly for my own learning, but it's shaped how
+I approach every bug since. This project is still growing, with more phases
+planned beyond what's in this repo today.
 
 ## Packages
 
@@ -117,7 +117,7 @@ your local Flask server.
 ## Docker (reproducible setup)
 
 Getting this project running natively required a fair amount of dependency
-wrangling (see "Troubleshooting" below, and `notes.md` for the full story) —
+wrangling (see "Troubleshooting" below) —
 the `Dockerfile` at the repo root exists specifically to eliminate that for
 anyone else trying to run this. It builds a self-contained image (ROS2
 Jazzy, Gazebo, MoveIt, every `rosdep` and Python dependency this project
@@ -176,7 +176,7 @@ voice) command into an actual pick-and-place sequence.
 
 - **How it finds the blocks**: HSV color thresholding on the overhead camera
   feed, then a calibrated pixel-to-world mapping (measured by hand, not
-  computed analytically — see `notes.md` for why that turned out to matter).
+  computed analytically — turned out to matter more than expected).
 - **How it decides what you asked for**: a small keyword/synonym matcher, on
   purpose not a paid LLM call — Claude Pro (the chat subscription) and the
   Anthropic API are separate products with separate billing, and I didn't

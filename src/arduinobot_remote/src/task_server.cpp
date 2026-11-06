@@ -107,7 +107,7 @@ private:
     double y = goal_handle->get_goal()->target_y;
     double z = goal_handle->get_goal()->target_z;
 
-    std::vector<double> gripper_open = {-0.7, 0.7};
+    std::vector<double> gripper_open = {-0.3, 0.3};
     std::vector<double> gripper_closed = {-0.102, 0.102};
 
     auto result = std::make_shared<arduinobot_msgs::action::ArduinobotTask::Result>();
