@@ -23,6 +23,8 @@ class ColorDetector(Node):
 
         self.red_pub = self.create_publisher(PointStamped, '/detected_objects/red', 10)
         self.blue_pub = self.create_publisher(PointStamped, '/detected_objects/blue', 10)
+        self.green_pub = self.create_publisher(PointStamped, '/detected_objects/green', 10)
+        self.yellow_pub = self.create_publisher(PointStamped, '/detected_objects/yellow', 10)
 
         self.declare_parameter('red_range1_low', [0, 100, 100])
         self.declare_parameter('red_range1_high', [10, 255, 255])
@@ -30,6 +32,10 @@ class ColorDetector(Node):
         self.declare_parameter('red_range2_high', [180, 255, 255])
         self.declare_parameter('blue_range_low', [100, 100, 100])
         self.declare_parameter('blue_range_high', [130, 255, 255])
+        self.declare_parameter('green_range_low', [40, 100, 100])
+        self.declare_parameter('green_range_high', [80, 255, 255])
+        self.declare_parameter('yellow_range_low', [20, 100, 100])
+        self.declare_parameter('yellow_range_high', [35, 255, 255])
         self.declare_parameter('ref_u', 291)
         self.declare_parameter('ref_v', 225)
         self.declare_parameter('ref_x', 0.1)
@@ -49,7 +55,15 @@ class ColorDetector(Node):
             ),
             blue_range=(
                 np.array(self.get_parameter('blue_range_low').value),
-                np.array(self.get_parameter('blue_range_high').value)),
+                np.array(self.get_parameter('blue_range_high').value)
+            ),
+            green_range=(
+                np.array(self.get_parameter('green_range_low').value),
+                np.array(self.get_parameter('green_range_high').value)),
+            yellow_range=(
+                np.array(self.get_parameter('yellow_range_low').value),
+                np.array(self.get_parameter('yellow_range_high').value)
+            ),
             ref_u=self.get_parameter('ref_u').value,
             ref_v=self.get_parameter('ref_v').value,
             ref_x=self.get_parameter('ref_x').value,
@@ -61,6 +75,8 @@ class ColorDetector(Node):
         self.publishers_by_color = {
             'red': self.red_pub,
             'blue': self.blue_pub,
+            'green': self.green_pub,
+            'yellow': self.yellow_pub,
         }
 
     def image_callback(self, msg):
