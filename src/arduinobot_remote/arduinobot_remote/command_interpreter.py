@@ -18,6 +18,10 @@ class CommandInterpreter(Node):
             PointStamped, '/detected_objects/red', self.make_position_callback('red'), 10)
         self.create_subscription(
             PointStamped, '/detected_objects/blue', self.make_position_callback('blue'), 10)
+        self.create_subscription(
+            PointStamped, '/detected_objects/green', self.make_position_callback('green'), 10)
+        self.create_subscription(
+            PointStamped, '/detected_objects/yellow', self.make_position_callback('yellow'), 10)
         self.create_subscription(String, '/voice_command', self.command_callback, 10)
 
         self.action_client = ActionClient(self, ArduinobotTask, 'task_server')
@@ -34,6 +38,8 @@ class CommandInterpreter(Node):
         color_keywords = {
             'red': ['red', 'crimson'],
             'blue': ['blue', 'navy', 'azure'],
+            'green': ['green', 'emerald'],
+            'yellow': ['yellow', 'gold']
         }
 
         for color, keywords in color_keywords.items():

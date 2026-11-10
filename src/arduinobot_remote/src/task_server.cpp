@@ -53,6 +53,42 @@ public:
     table_object.operation = table_object.ADD;
 
     planning_scene_interface_.applyCollisionObject(table_object);
+
+// Drop zone boxes (red, blue, green, yellow)
+
+    this->declare_parameter<std::vector<double>>("drop_zone_size", {0.5, 0.5, 0.2});
+    this->declare_parameter<std::vector<double>>("red_drop_zone_pose", {-1.35, 1.3, 0.1});
+    this->declare_parameter<std::vector<double>>("blue_drop_zone_pose", {-1.35, 0.5, 0.1});
+    this->declare_parameter<std::vector<double>>("green_drop_zone_pose", {1.35, 1.3, 0.1});
+    this->declare_parameter<std::vector<double>>("yellow_drop_zone_pose", {1.35, 0.5, 0.1});
+
+    auto drop_zone_size = this->get_parameter("drop_zone_size").as_double_array();
+
+    std::vector<std::string> drop_zone_colors = {"red", "blue", "green", "yellow"};
+    for (const auto& color : drop_zone_colors)
+    {
+      auto drop_zone_pose_values = this->get_parameter(color + "_drop_zone_pose").as_double_array();
+
+      moveit_msgs::msg::CollisionObject drop_zone_object;
+      drop_zone_object.header.frame_id = "base_link";
+      drop_zone_object.id = color + "_drop_zone";
+
+      shape_msgs::msg::SolidPrimitive drop_zone_primitive;
+      drop_zone_primitive.type = drop_zone_primitive.BOX;
+      drop_zone_primitive.dimensions = {drop_zone_size[0], drop_zone_size[1], drop_zone_size[2]};
+
+      geometry_msgs::msg::Pose drop_zone_pose;
+      drop_zone_pose.position.x = drop_zone_pose_values[0];
+      drop_zone_pose.position.y = drop_zone_pose_values[1];
+      drop_zone_pose.position.z = drop_zone_pose_values[2];
+      drop_zone_pose.orientation.w = 1.0;
+
+      drop_zone_object.primitives.push_back(drop_zone_primitive);
+      drop_zone_object.primitive_poses.push_back(drop_zone_pose);
+      drop_zone_object.operation = drop_zone_object.ADD;
+
+      planning_scene_interface_.applyCollisionObject(drop_zone_object);
+    }
   }
 
 private:
