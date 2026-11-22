@@ -138,14 +138,22 @@ class SortIntentHandler(AbstractRequestHandler):
 
     def handle(self, handler_input):
         # type: (HandlerInput) -> Response
-        speech_text = "Ok, sorting the blocks now"
+        slots = handler_input.request_envelope.request.intent.slots
+        color = slots["color"].value if "color" in slots and slots["color"].value else None
+
+        if color:
+            speech_text = f"Ok, sorting the {color} blocks now"
+            msg_text = f"sort out the {color} blocks"
+        else:
+            speech_text = "Ok, sorting the blocks now"
+            msg_text = "sort the blocks"
 
         handler_input.response_builder.speak(speech_text).set_card(
             SimpleCard("Sort", speech_text)).set_should_end_session(
             False)
 
         msg = String()
-        msg.data = "sort the blocks"
+        msg.data = msg_text
         voice_command_pub.publish(msg)
 
         return handler_input.response_builder.response

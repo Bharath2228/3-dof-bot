@@ -73,7 +73,8 @@ class CommandInterpreter(Node):
         text = msg.data.lower()
 
         if any(keyword in text for keyword in ['sort', 'sort out', 'clean up']):
-            self.start_sort()
+            color = self.extract_target_color(text)
+            self.start_sort(color)
             return
 
         target_color = self.extract_target_color(msg.data)
@@ -117,8 +118,22 @@ class CommandInterpreter(Node):
                 colors.append(color)
         return xs, ys, zs, colors
 
-    def start_sort(self):
-        xs, ys, zs, colors = self.gather_all_candidates()
+    def gather_color_candidates(self, color):
+        now = time.time()
+        candidates = self.latest_positions.get(color, [])
+        candidates[:] = [(p, t) for p, t in candidates if now - t < 0.5]
+        xs = [p[0] for p, t in candidates]
+        ys = [p[1] for p, t in candidates]
+        zs = [p[2] for p, t in candidates]
+        colors = [color] * len(candidates)
+        return xs, ys, zs, colors
+
+    def start_sort(self, color=None):
+        if color:
+            xs, ys, zs, colors = self.gather_color_candidates(color)
+        else:
+            xs, ys, zs, colors = self.gather_all_candidates()
+
         if not xs:
             self.get_logger().info('Sort complete - no blocks detected')
             return
@@ -131,22 +146,22 @@ class CommandInterpreter(Node):
         goal.target_color = colors
 
         send_future = self.action_client.send_goal_async(goal)
-        send_future.add_done_callback(self.on_sort_goal_sent)
+        send_future.add_done_callback(lambda future: self.on_sort_goal_sent(future, color))
 
-    def on_sort_goal_sent(self, future):
+    def on_sort_goal_sent(self, future, color=None):
         goal_handle = future.result()
         if not goal_handle.accepted:
             self.get_logger().info('Sort step rejected')
             return
         result_future = goal_handle.get_result_async()
-        result_future.add_done_callback(self.on_sort_step_done)
+        result_future.add_done_callback(lambda future: self.on_sort_step_done(future, color))
 
-    def on_sort_step_done(self, future):
+    def on_sort_step_done(self, future, color=None):
         result = future.result().result
         if not result.success:
             self.get_logger().info('Sort step failed, stopping')
             return
-        self.start_sort()
+        self.start_sort(color)
 
 
 def main(args=None):

@@ -1,5 +1,5 @@
-default_velocity_scaling_factor: 0.1
-default_acceleration_scaling_factor: 0.1
+default_velocity_scaling_factor: 0.8
+default_acceleration_scaling_factor: 0.8
 
 joint_limits:
   joint_1:
