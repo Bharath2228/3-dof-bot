@@ -43,8 +43,14 @@ class ColorDetector(Node):
         self.declare_parameter('scale_x', -135.0)
         self.declare_parameter('scale_y', -132.0)
         self.declare_parameter('block_height', 0.45)
+        self.declare_parameter('min_contour_area', 50)
+        self.declare_parameter('max_contour_area', 600)
+        self.declare_parameter('table_x_bounds', [-0.75, 0.75])
+        self.declare_parameter('table_y_bounds', [0.8, 2.2])
 
         self.block_height = self.get_parameter('block_height').value
+        self.table_x_bounds = self.get_parameter('table_x_bounds').value
+        self.table_y_bounds = self.get_parameter('table_y_bounds').value
 
         self.detector = BlockDetector(
             red_ranges=(
@@ -70,6 +76,8 @@ class ColorDetector(Node):
             ref_y=self.get_parameter('ref_y').value,
             scale_x=self.get_parameter('scale_x').value,
             scale_y=self.get_parameter('scale_y').value,
+            min_contour_area=self.get_parameter('min_contour_area').value,
+            max_contour_area=self.get_parameter('max_contour_area').value,
         )
 
         self.publishers_by_color = {
@@ -83,20 +91,23 @@ class ColorDetector(Node):
         frame = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
 
-        centroids = self.detector.detect_colors(hsv)
+        centroids_by_color = self.detector.detect_colors(hsv)
         block_height = self.block_height
+        x_min, x_max = self.table_x_bounds
+        y_min, y_max = self.table_y_bounds
 
-        for color, centroid in centroids.items():
-            if centroid is None:
-                continue
-            wx, wy = self.detector.pixel_to_world(*centroid)
-            point = PointStamped()
-            point.header.stamp = self.get_clock().now().to_msg()
-            point.header.frame_id = 'base_link'
-            point.point.x = wx
-            point.point.y = wy
-            point.point.z = block_height
-            self.publishers_by_color[color].publish(point)
+        for color, centroids in centroids_by_color.items():
+            for centroid in centroids:
+                wx, wy = self.detector.pixel_to_world(*centroid)
+                if not (x_min <= wx <= x_max and y_min <= wy <= y_max):
+                    continue
+                point = PointStamped()
+                point.header.stamp = self.get_clock().now().to_msg()
+                point.header.frame_id = 'base_link'
+                point.point.x = wx
+                point.point.y = wy
+                point.point.z = block_height
+                self.publishers_by_color[color].publish(point)
 
 
 def main(args=None):

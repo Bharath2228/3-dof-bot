@@ -17,3 +17,7 @@ color_detector:
     scale_x: -135.0
     scale_y: -132.0
     block_height: 0.45
+    min_contour_area: 50
+    max_contour_area: 600
+    table_x_bounds: [-0.75, 0.75]
+    table_y_bounds: [0.8, 2.2]

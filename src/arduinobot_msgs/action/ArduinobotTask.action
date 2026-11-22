@@ -1,8 +1,9 @@
 #Goal
 int32 task_number
-float64 target_x
-float64 target_y
-float64 target_z
+float64[] target_x
+float64[] target_y
+float64[] target_z
+string target_color
 
 ---
 #Result 

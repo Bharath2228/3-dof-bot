@@ -10,6 +10,8 @@
 
 #include <memory>
 #include <thread>
+#include <cmath>
+#include <limits>
 
 
 using namespace std::placeholders;
@@ -68,6 +70,7 @@ public:
     for (const auto& color : drop_zone_colors)
     {
       auto drop_zone_pose_values = this->get_parameter(color + "_drop_zone_pose").as_double_array();
+      drop_zone_poses_[color] = drop_zone_pose_values;
 
       moveit_msgs::msg::CollisionObject drop_zone_object;
       drop_zone_object.header.frame_id = "base_link";
@@ -96,6 +99,7 @@ private:
   std::shared_ptr<moveit::planning_interface::MoveGroupInterface> arm_move_group_, gripper_move_group_;
   moveit::planning_interface::PlanningSceneInterface planning_scene_interface_;
   std::vector<double> arm_joint_goal_, gripper_joint_goal_;
+  std::map<std::string, std::vector<double>> drop_zone_poses_;
 
   rclcpp_action::GoalResponse goalCallback(
       const rclcpp_action::GoalUUID& uuid,
@@ -139,14 +143,41 @@ private:
 
   void executeDynamicPick(const std::shared_ptr<rclcpp_action::ServerGoalHandle<arduinobot_msgs::action::ArduinobotTask>> goal_handle)
   {
-    double x = goal_handle->get_goal()->target_x;
-    double y = goal_handle->get_goal()->target_y;
-    double z = goal_handle->get_goal()->target_z;
+    const auto& target_x = goal_handle->get_goal()->target_x;
+    const auto& target_y = goal_handle->get_goal()->target_y;
+    const auto& target_z = goal_handle->get_goal()->target_z;
+    const std::string& target_color = goal_handle->get_goal()->target_color;
 
-    std::vector<double> gripper_open = {-0.3, 0.3};
+    geometry_msgs::msg::Pose current_pose = arm_move_group_->getCurrentPose().pose;
+
+    size_t nearest_index = 0;
+    double nearest_distance = std::numeric_limits<double>::max();
+
+    for (size_t i = 0; i < target_x.size(); ++i)
+    {
+      double dx = target_x[i] - current_pose.position.x;
+      double dy = target_y[i] - current_pose.position.y;
+      double dz = target_z[i] - current_pose.position.z;
+      double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+
+      if (distance < nearest_distance)
+      {
+        nearest_distance = distance;
+        nearest_index = i;
+      }
+    }
+
+    double x = target_x[nearest_index];
+    double y = target_y[nearest_index];
+    double z = target_z[nearest_index];
+
+    std::vector<double> gripper_open = {-0.2, 0.2};
     std::vector<double> gripper_closed = {-0.102, 0.102};
 
     auto result = std::make_shared<arduinobot_msgs::action::ArduinobotTask::Result>();
+
+    std::vector<double> base_joint_goal = {0.0, 0.0, 0.0};
+
 
     gripper_move_group_->setStartState(*gripper_move_group_->getCurrentState());
     gripper_move_group_->setJointValueTarget(gripper_open);
@@ -156,7 +187,7 @@ private:
     }
 
     arm_move_group_->setStartState(*arm_move_group_->getCurrentState());
-    arm_move_group_->setPositionTarget(x, y, z + 0.10, "gripper_tcp");
+    arm_move_group_->setPositionTarget(x, y, z + 0.30, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to reach approach pose");
       return;
@@ -180,6 +211,41 @@ private:
     arm_move_group_->setPositionTarget(x, y, z + 0.80, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to lift object");
+      return;
+    }
+
+    auto drop_pose_it = drop_zone_poses_.find(target_color);
+    if (drop_pose_it == drop_zone_poses_.end()) {
+      RCLCPP_ERROR(get_logger(), "Unknown drop zone color: %s", target_color.c_str());
+      return;
+    }
+    const auto& drop_pose = drop_pose_it->second;
+
+    arm_move_group_->setStartState(*arm_move_group_->getCurrentState());
+    arm_move_group_->setPositionTarget(drop_pose[0], drop_pose[1], drop_pose[2] + 0.72, "gripper_tcp");
+    if (!planAndMove(arm_move_group_)) {
+      RCLCPP_ERROR(get_logger(), "Failed to reach intermediate zone");
+      return;
+    }
+
+    arm_move_group_->setStartState(*arm_move_group_->getCurrentState());
+    arm_move_group_->setPositionTarget(drop_pose[0], drop_pose[1], drop_pose[2] + 0.32, "gripper_tcp");
+    if (!planAndMove(arm_move_group_)) {
+      RCLCPP_ERROR(get_logger(), "Failed to reach drop zone");
+      return;
+    }
+
+    gripper_move_group_->setStartState(*gripper_move_group_->getCurrentState());
+    gripper_move_group_->setJointValueTarget(gripper_open);
+    if (!planAndMove(gripper_move_group_)) {
+      RCLCPP_ERROR(get_logger(), "Failed to release block at drop zone");
+      return;
+    }
+
+    arm_move_group_->setStartState(*arm_move_group_->getCurrentState());
+    arm_move_group_->setJointValueTarget(base_joint_goal);
+    if (!planAndMove(arm_move_group_)) {
+      RCLCPP_ERROR(get_logger(), "Failed to reach base pose");
       return;
     }
 

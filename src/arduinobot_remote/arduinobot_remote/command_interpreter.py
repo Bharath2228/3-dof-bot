@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import rclpy
+import time
 from rclpy.node import Node
 from rclpy.action import ActionClient
 from geometry_msgs.msg import PointStamped
@@ -29,7 +30,23 @@ class CommandInterpreter(Node):
 
     def make_position_callback(self, color):
         def callback(msg):
-            self.latest_positions[color] = (msg.point.x, msg.point.y, msg.point.z)
+            new_point = (msg.point.x, msg.point.y, msg.point.z)
+            now = time.time()
+            candidates = self.latest_positions.setdefault(color, [])
+            merge_threshold = 0.03
+            stale_timeout = 0.5
+
+            candidates[:] = [(p, t) for p, t in candidates if now - t < stale_timeout]
+
+            for i, (existing, _) in enumerate(candidates):
+                dx = new_point[0] - existing[0]
+                dy = new_point[1] - existing[1]
+                dz = new_point[2] - existing[2]
+                if (dx * dx + dy * dy + dz * dz) ** 0.5 < merge_threshold:
+                    candidates[i] = (new_point, now)
+                    return
+
+            candidates.append((new_point, now))
         return callback
 
     def extract_target_color(self, text):
@@ -65,17 +82,22 @@ class CommandInterpreter(Node):
             self.get_logger().info(f'No detection yet for {target_color}')
             return
 
-        x, y, z = self.latest_positions[target_color]
+        candidates = self.latest_positions[target_color]
+        candidates[:] = [(p, t) for p, t in candidates if time.time() - t < 0.5]
+
+        if not candidates:
+            self.get_logger().info(f'No recent detection for {target_color}')
+            return
 
         goal = ArduinobotTask.Goal()
         goal.task_number = 3
-        goal.target_x = x
-        goal.target_y = y
-        goal.target_z = z
+        goal.target_x = [p[0] for p, t in candidates]
+        goal.target_y = [p[1] for p, t in candidates]
+        goal.target_z = [p[2] for p, t in candidates]
+        goal.target_color = target_color
 
         self.action_client.send_goal_async(goal)
-        self.get_logger().info(f'Sent pick goal for {target_color} at ({x:.3f}, {y:.3f}, {z:.3f})')
-
+        self.get_logger().info(f'Sent pick goal for {target_color} with {len(candidates)} candidate(s)')
 
 def main(args=None):
     rclpy.init(args=args)

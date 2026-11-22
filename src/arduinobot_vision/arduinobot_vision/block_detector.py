@@ -15,6 +15,8 @@ class BlockDetector:
         ref_y=1.5,
         scale_x=-135.0,
         scale_y=-132.0,
+        min_contour_area=50,
+        max_contour_area=600,
     ):
         self.red_ranges = red_ranges or (
             (np.array([0, 100, 100]), np.array([10, 255, 255])),
@@ -30,35 +32,40 @@ class BlockDetector:
         self.ref_y = ref_y
         self.scale_x = scale_x
         self.scale_y = scale_y
+        self.min_contour_area = min_contour_area
+        self.max_contour_area = max_contour_area
 
-    def find_centroid(self, hsv, lower, upper):
-
+    def find_centroids(self, hsv, lower, upper):
         mask = cv2.inRange(hsv, lower, upper)
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not contours:
-            return None
-        largest = max(contours, key=cv2.contourArea)
-        moments = cv2.moments(largest)
-        if moments['m00'] == 0:
-            return None
-        cx = int(moments['m10'] / moments['m00'])
-        cy = int(moments['m01'] / moments['m00'])
 
-        return (cx, cy)
+        centroids = []
+        for contour in contours:
+            area = cv2.contourArea(contour)
+            if area < self.min_contour_area or area > self.max_contour_area:
+                continue
+            moments = cv2.moments(contour)
+            if moments['m00'] == 0:
+                continue
+            cx = int(moments['m10'] / moments['m00'])
+            cy = int(moments['m01'] / moments['m00'])
+            centroids.append((cx, cy))
+
+        return centroids
 
     def detect_colors(self, hsv):
-        red_centroid = (
-            self.find_centroid(hsv, *self.red_ranges[0])
-            or self.find_centroid(hsv, *self.red_ranges[1])
+        red_centroids = (
+            self.find_centroids(hsv, *self.red_ranges[0])
+            + self.find_centroids(hsv, *self.red_ranges[1])
         )
-        blue_centroid = self.find_centroid(hsv, *self.blue_range)
-        green_centroid = self.find_centroid(hsv, *self.green_range)
-        yellow_centroid = self.find_centroid(hsv, *self.yellow_range)
+        blue_centroids = self.find_centroids(hsv, *self.blue_range)
+        green_centroids = self.find_centroids(hsv, *self.green_range)
+        yellow_centroids = self.find_centroids(hsv, *self.yellow_range)
         return {
-            'red': red_centroid,
-            'blue': blue_centroid,
-            'green': green_centroid,
-            'yellow': yellow_centroid,
+            'red': red_centroids,
+            'blue': blue_centroids,
+            'green': green_centroids,
+            'yellow': yellow_centroids,
         }
 
     def pixel_to_world(self, u, v):
