@@ -70,6 +70,12 @@ class CommandInterpreter(Node):
         return None
 
     def command_callback(self, msg):
+        text = msg.data.lower()
+
+        if any(keyword in text for keyword in ['sort', 'sort out', 'clean up']):
+            self.start_sort()
+            return
+
         target_color = self.extract_target_color(msg.data)
 
         if target_color is None:
@@ -94,10 +100,54 @@ class CommandInterpreter(Node):
         goal.target_x = [p[0] for p, t in candidates]
         goal.target_y = [p[1] for p, t in candidates]
         goal.target_z = [p[2] for p, t in candidates]
-        goal.target_color = target_color
+        goal.target_color = [target_color] * len(candidates)
 
         self.action_client.send_goal_async(goal)
         self.get_logger().info(f'Sent pick goal for {target_color} with {len(candidates)} candidate(s)')
+
+    def gather_all_candidates(self):
+        now = time.time()
+        xs, ys, zs, colors = [], [], [], []
+        for color, candidates in self.latest_positions.items():
+            candidates[:] = [(p, t) for p, t in candidates if now - t < 0.5]
+            for point, _ in candidates:
+                xs.append(point[0])
+                ys.append(point[1])
+                zs.append(point[2])
+                colors.append(color)
+        return xs, ys, zs, colors
+
+    def start_sort(self):
+        xs, ys, zs, colors = self.gather_all_candidates()
+        if not xs:
+            self.get_logger().info('Sort complete - no blocks detected')
+            return
+
+        goal = ArduinobotTask.Goal()
+        goal.task_number = 3
+        goal.target_x = xs
+        goal.target_y = ys
+        goal.target_z = zs
+        goal.target_color = colors
+
+        send_future = self.action_client.send_goal_async(goal)
+        send_future.add_done_callback(self.on_sort_goal_sent)
+
+    def on_sort_goal_sent(self, future):
+        goal_handle = future.result()
+        if not goal_handle.accepted:
+            self.get_logger().info('Sort step rejected')
+            return
+        result_future = goal_handle.get_result_async()
+        result_future.add_done_callback(self.on_sort_step_done)
+
+    def on_sort_step_done(self, future):
+        result = future.result().result
+        if not result.success:
+            self.get_logger().info('Sort step failed, stopping')
+            return
+        self.start_sort()
+
 
 def main(args=None):
     rclpy.init(args=args)

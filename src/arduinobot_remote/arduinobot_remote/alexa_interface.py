@@ -131,6 +131,25 @@ class PickColorIntentHandler(AbstractRequestHandler):
 
         return handler_input.response_builder.response
 
+class SortIntentHandler(AbstractRequestHandler):
+    def can_handle(self, handler_input):
+        # type: (HandlerInput) -> bool
+        return is_intent_name("SortIntent")(handler_input)
+
+    def handle(self, handler_input):
+        # type: (HandlerInput) -> Response
+        speech_text = "Ok, sorting the blocks now"
+
+        handler_input.response_builder.speak(speech_text).set_card(
+            SimpleCard("Sort", speech_text)).set_should_end_session(
+            False)
+
+        msg = String()
+        msg.data = "sort the blocks"
+        voice_command_pub.publish(msg)
+
+        return handler_input.response_builder.response
+
 
 class AllExceptionHandler(AbstractExceptionHandler):
 
@@ -153,6 +172,7 @@ skill_builder.add_request_handler(SleepIntentHandler())
 skill_builder.add_request_handler(WakeIntentHandler())
 skill_builder.add_request_handler(PickColorIntentHandler())
 skill_builder.add_exception_handler(AllExceptionHandler())
+skill_builder.add_request_handler(SortIntentHandler())
 
 skill_adapter = SkillAdapter(
     skill=skill_builder.create(), skill_id=ALEXA_SKILL_ID, app=app)

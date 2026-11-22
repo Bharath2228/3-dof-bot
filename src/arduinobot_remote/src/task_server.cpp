@@ -146,7 +146,7 @@ private:
     const auto& target_x = goal_handle->get_goal()->target_x;
     const auto& target_y = goal_handle->get_goal()->target_y;
     const auto& target_z = goal_handle->get_goal()->target_z;
-    const std::string& target_color = goal_handle->get_goal()->target_color;
+    const auto& target_color = goal_handle->get_goal()->target_color;
 
     geometry_msgs::msg::Pose current_pose = arm_move_group_->getCurrentPose().pose;
 
@@ -183,6 +183,8 @@ private:
     gripper_move_group_->setJointValueTarget(gripper_open);
     if (!planAndMove(gripper_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to open gripper");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -190,6 +192,8 @@ private:
     arm_move_group_->setPositionTarget(x, y, z + 0.30, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to reach approach pose");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -197,6 +201,8 @@ private:
     arm_move_group_->setPositionTarget(x, y, z + 0.09, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to descend to object");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -204,6 +210,8 @@ private:
     gripper_move_group_->setJointValueTarget(gripper_closed);
     if (!planAndMove(gripper_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to close gripper");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -211,12 +219,16 @@ private:
     arm_move_group_->setPositionTarget(x, y, z + 0.80, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to lift object");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
-    auto drop_pose_it = drop_zone_poses_.find(target_color);
+    auto drop_pose_it = drop_zone_poses_.find(target_color[nearest_index]);
     if (drop_pose_it == drop_zone_poses_.end()) {
-      RCLCPP_ERROR(get_logger(), "Unknown drop zone color: %s", target_color.c_str());
+      RCLCPP_ERROR(get_logger(), "Unknown drop zone color: %s", target_color[nearest_index].c_str());
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
     const auto& drop_pose = drop_pose_it->second;
@@ -225,6 +237,8 @@ private:
     arm_move_group_->setPositionTarget(drop_pose[0], drop_pose[1], drop_pose[2] + 0.72, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to reach intermediate zone");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -232,6 +246,8 @@ private:
     arm_move_group_->setPositionTarget(drop_pose[0], drop_pose[1], drop_pose[2] + 0.32, "gripper_tcp");
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to reach drop zone");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -239,6 +255,8 @@ private:
     gripper_move_group_->setJointValueTarget(gripper_open);
     if (!planAndMove(gripper_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to release block at drop zone");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
@@ -246,6 +264,8 @@ private:
     arm_move_group_->setJointValueTarget(base_joint_goal);
     if (!planAndMove(arm_move_group_)) {
       RCLCPP_ERROR(get_logger(), "Failed to reach base pose");
+      result->success = false;
+      goal_handle->abort(result);
       return;
     }
 
